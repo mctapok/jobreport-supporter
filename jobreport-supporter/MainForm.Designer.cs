@@ -180,7 +180,7 @@ namespace LoopImpedanceGenerator
             Label lblOrder = new Label() { Text = "Порядок цепей:", Location = new Point(460, 90), Size = new Size(100, 25), Font = new Font("Segoe UI", 9) };
             this.cmbInsulationOrder = new ComboBox() { Location = new Point(570, 88), Size = new Size(400, 25), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 9) };
 
-            this.btnGenerateInsulation = new Button() { Text = "Сгенерировать", Location = new Point(1000, 86), Size = new Size(150, 30), BackColor = Color.LightGreen, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9) };
+            this.btnGenerateInsulation = new Button() { Text = "Сгенерировать", Location = new Point(1020, 86), Size = new Size(150, 30), BackColor = Color.LightGreen, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9) };
             this.btnGenerateInsulation.Click += BtnGenerateInsulation_Click;
             this.btnLoadInsulationFile = new Button() { Text = "Загрузить из файла", Location = new Point(1020, 50), Size = new Size(150, 30), BackColor = Color.LightGray, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9) };
             this.btnLoadInsulationFile.Click += BtnLoadInsulationFile_Click;

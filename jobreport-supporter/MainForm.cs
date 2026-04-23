@@ -142,9 +142,11 @@ namespace LoopImpedanceGenerator
                 double nominalVoltage = cmbNominalVoltage.SelectedItem.ToString() == "230 В" ? 230.0 : 220.0;
                 var random = new Random();
 
+                dgvResults.Rows.Clear();
+
                 if (isMatrixMode)
                 {
-                    dgvResults.Rows.Clear();
+                    // Матричный режим: одна строка – все три фазы
                     for (int i = 1; i <= samplesValue; i++)
                     {
                         double voltage = nominalVoltage * (0.90 + random.NextDouble() * 0.20);
@@ -152,13 +154,27 @@ namespace LoopImpedanceGenerator
                         double iA = GenerateCloseValue(baseCurrent, deviationPercent, minCurrent, maxCurrent);
                         double iB = GenerateCloseValue(baseCurrent, deviationPercent, minCurrent, maxCurrent);
                         double iC = GenerateCloseValue(baseCurrent, deviationPercent, minCurrent, maxCurrent);
-                        dgvResults.Rows.Add(i,"-", Math.Round(voltage, 0), (voltage / iA).ToString("F2"), (voltage / iB).ToString("F2"), (voltage / iC).ToString("F2"), Math.Round(iA, 0), Math.Round(iB, 0), Math.Round(iC, 0));
+
+                        // Порядок колонок: Num, Cable, Set, Phase, Voltage, Z_A, Z_B, Z_C, I_A, I_B, I_C
+                        dgvResults.Rows.Add(
+                            i,                      // №
+                            "—",                    // Кабель (ручной ввод)
+                            1,                      // Набор (фиксированный)
+                            "—",                    // Фаза (прочерк)
+                            Math.Round(voltage, 0), // U (В)
+                            (voltage / iA).ToString("F2"),
+                            (voltage / iB).ToString("F2"),
+                            (voltage / iC).ToString("F2"),
+                            Math.Round(iA, 0),
+                            Math.Round(iB, 0),
+                            Math.Round(iC, 0)
+                        );
                     }
                     lblStatus.Text = $"✅ Сгенерировано {samplesValue} строк. Напряжение: {nominalVoltage} В ±10%";
                 }
                 else
                 {
-                    dgvResults.Rows.Clear();
+                    // Пофазный режим: одна строка – одна фаза
                     int counter = 1;
                     for (int set = 1; set <= setsValue; set++)
                     {
@@ -170,13 +186,21 @@ namespace LoopImpedanceGenerator
                                 double current = minCurrent + random.NextDouble() * (maxCurrent - minCurrent);
                                 current = GenerateCloseValue(current, deviationPercent, minCurrent, maxCurrent);
                                 double impedance = voltage / current;
-                                dgvResults.Rows.Add(counter++, set,"-", phase, Math.Round(voltage, 0),
+
+                                // Порядок колонок: Num, Cable, Set, Phase, Voltage, Z_A, Z_B, Z_C, I_A, I_B, I_C
+                                dgvResults.Rows.Add(
+                                    counter++,              // №
+                                    "—",                    // Кабель (ручной ввод)
+                                    set,                    // Набор
+                                    phase.ToString(),       // Фаза
+                                    Math.Round(voltage, 0), // U (В)
                                     phase == 'A' ? impedance.ToString("F2") : "—",
                                     phase == 'B' ? impedance.ToString("F2") : "—",
                                     phase == 'C' ? impedance.ToString("F2") : "—",
                                     phase == 'A' ? Math.Round(current, 0).ToString() : "—",
                                     phase == 'B' ? Math.Round(current, 0).ToString() : "—",
-                                    phase == 'C' ? Math.Round(current, 0).ToString() : "—");
+                                    phase == 'C' ? Math.Round(current, 0).ToString() : "—"
+                                );
                             }
                         }
                     }
@@ -257,9 +281,9 @@ namespace LoopImpedanceGenerator
                             setCounter,                // Набор
                             phase,                     // Фаза
                             Math.Round(voltage, 0),    // U (В)
-                            phase == "A" ? impedance.ToString("F4") : "—",
-                            phase == "B" ? impedance.ToString("F4") : "—",
-                            phase == "C" ? impedance.ToString("F4") : "—",
+                            phase == "A" ? impedance.ToString("F2") : "—",
+                            phase == "B" ? impedance.ToString("F2") : "—",
+                            phase == "C" ? impedance.ToString("F2") : "—",
                             phase == "A" ? Math.Round(current, 0).ToString() : "—",
                             phase == "B" ? Math.Round(current, 0).ToString() : "—",
                             phase == "C" ? Math.Round(current, 0).ToString() : "—"
@@ -281,9 +305,9 @@ namespace LoopImpedanceGenerator
                             setCounter,                // Набор
                             "—",                       // Фаза (прочерк)
                             Math.Round(voltage, 0),    // U (В)
-                            (voltage / iA).ToString("F4"),
-                            (voltage / iB).ToString("F4"),
-                            (voltage / iC).ToString("F4"),
+                            (voltage / iA).ToString("F2"),
+                            (voltage / iB).ToString("F2"),
+                            (voltage / iC).ToString("F2"),
                             Math.Round(iA, 0),
                             Math.Round(iB, 0),
                             Math.Round(iC, 0)
