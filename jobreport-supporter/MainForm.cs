@@ -16,6 +16,12 @@ namespace LoopImpedanceGenerator
 
             // Подписываемся на событие RowPrePaint для подсветки строк
             this.dgvResults.RowPrePaint += DgvResults_RowPrePaint;
+            this.dgvInsulationResults.RowPrePaint += DgvInsulationResults_RowPrePaint;
+            if (dgvResults.Columns.Count == 0)
+                SetupMatrixModeColumns();
+            if (dgvInsulationResults.Columns.Count == 0)
+                SetupInsulationColumns();
+            UpdateInsulationOrderCombo();
         }
 
         // Цветовая подсветка строк в пофазном режиме
@@ -29,13 +35,34 @@ namespace LoopImpedanceGenerator
                 switch (phase)
                 {
                     case "A":
-                        dgvResults.Rows[e.RowIndex].DefaultCellStyle.BackColor = Color.FromArgb(255, 230, 230); // Светло-красный
+                        dgvResults.Rows[e.RowIndex].DefaultCellStyle.BackColor = Color.FromArgb(255, 255, 204); // Светло-желтый
                         break;
                     case "B":
                         dgvResults.Rows[e.RowIndex].DefaultCellStyle.BackColor = Color.FromArgb(230, 255, 230); // Светло-зеленый
                         break;
                     case "C":
-                        dgvResults.Rows[e.RowIndex].DefaultCellStyle.BackColor = Color.FromArgb(230, 230, 255); // Светло-синий
+                        dgvResults.Rows[e.RowIndex].DefaultCellStyle.BackColor = Color.FromArgb(255, 230, 230); // Светло-красный
+                        break;
+                }
+            }
+        }
+        private void DgvInsulationResults_RowPrePaint(object sender, DataGridViewRowPrePaintEventArgs e)
+        {
+            // Только для однофазного режима (индекс 1) и когда есть колонка "Phase"
+            if (cmbInsulationMode.SelectedIndex == 1 && dgvInsulationResults.Rows[e.RowIndex].Cells["Phase"].Value != null)
+            {
+                string phase = dgvInsulationResults.Rows[e.RowIndex].Cells["Phase"].Value.ToString();
+
+                switch (phase)
+                {
+                    case "A":
+                        dgvInsulationResults.Rows[e.RowIndex].DefaultCellStyle.BackColor = Color.FromArgb(255, 255, 204); // Светло-желтый
+                        break;
+                    case "B":
+                        dgvInsulationResults.Rows[e.RowIndex].DefaultCellStyle.BackColor = Color.FromArgb(230, 255, 230); // светло-зелёный
+                        break;
+                    case "C":
+                        dgvInsulationResults.Rows[e.RowIndex].DefaultCellStyle.BackColor = Color.FromArgb(255, 230, 230); // Светло-красный
                         break;
                 }
             }
@@ -125,7 +152,7 @@ namespace LoopImpedanceGenerator
                         double iA = GenerateCloseValue(baseCurrent, deviationPercent, minCurrent, maxCurrent);
                         double iB = GenerateCloseValue(baseCurrent, deviationPercent, minCurrent, maxCurrent);
                         double iC = GenerateCloseValue(baseCurrent, deviationPercent, minCurrent, maxCurrent);
-                        dgvResults.Rows.Add(i, Math.Round(voltage, 0), (voltage / iA).ToString("F4"), (voltage / iB).ToString("F4"), (voltage / iC).ToString("F4"), Math.Round(iA, 0), Math.Round(iB, 0), Math.Round(iC, 0));
+                        dgvResults.Rows.Add(i,"-", Math.Round(voltage, 0), (voltage / iA).ToString("F2"), (voltage / iB).ToString("F2"), (voltage / iC).ToString("F2"), Math.Round(iA, 0), Math.Round(iB, 0), Math.Round(iC, 0));
                     }
                     lblStatus.Text = $"✅ Сгенерировано {samplesValue} строк. Напряжение: {nominalVoltage} В ±10%";
                 }
@@ -143,10 +170,10 @@ namespace LoopImpedanceGenerator
                                 double current = minCurrent + random.NextDouble() * (maxCurrent - minCurrent);
                                 current = GenerateCloseValue(current, deviationPercent, minCurrent, maxCurrent);
                                 double impedance = voltage / current;
-                                dgvResults.Rows.Add(counter++, set, phase, Math.Round(voltage, 0),
-                                    phase == 'A' ? impedance.ToString("F4") : "—",
-                                    phase == 'B' ? impedance.ToString("F4") : "—",
-                                    phase == 'C' ? impedance.ToString("F4") : "—",
+                                dgvResults.Rows.Add(counter++, set,"-", phase, Math.Round(voltage, 0),
+                                    phase == 'A' ? impedance.ToString("F2") : "—",
+                                    phase == 'B' ? impedance.ToString("F2") : "—",
+                                    phase == 'C' ? impedance.ToString("F2") : "—",
                                     phase == 'A' ? Math.Round(current, 0).ToString() : "—",
                                     phase == 'B' ? Math.Round(current, 0).ToString() : "—",
                                     phase == 'C' ? Math.Round(current, 0).ToString() : "—");
@@ -186,12 +213,144 @@ namespace LoopImpedanceGenerator
                 lblInsulationStatus.ForeColor = Color.Red;
             }
         }
+        private void BtnLoadLoopFile_Click(object sender, EventArgs e)
+        {
+            using (OpenFileDialog ofd = new OpenFileDialog())
+            {
+                ofd.Filter = "Текстовые файлы|*.txt|Все файлы|*.*";
+                if (ofd.ShowDialog() != DialogResult.OK) return;
+
+                string[] lines = File.ReadAllLines(ofd.FileName);
+                dgvResults.Rows.Clear();
+
+                int globalCounter = 1;    // глобальный номер строки
+                int phaseIndex = 0;       // 0=A,1=B,2=C для циклического переключения
+                int setCounter = 1;       // номер набора (группы)
+
+                foreach (string line in lines)
+                {
+                    if (string.IsNullOrWhiteSpace(line)) continue;
+                    string cable = line.Trim();
+                    int cores = ParseCores(cable);
+                    bool usePerPhase = (cores == 3); // 3 жилы -> одна строка с одной фазой
+
+                    (int minCurrent, int maxCurrent) = GetCurrentRange();
+                    double deviationPercent = (double)nudDeviation.Value / 100.0;
+                    double nominalVoltage = cmbNominalVoltage.SelectedItem.ToString() == "230 В" ? 230.0 : 220.0;
+                    var random = new Random();
+
+                    if (usePerPhase)
+                    {
+                        // Одна строка, одна фаза (циклически)
+                        double voltage = nominalVoltage * (0.90 + random.NextDouble() * 0.20);
+                        double baseCurrent = minCurrent + random.NextDouble() * (maxCurrent - minCurrent);
+                        double current = GenerateCloseValue(baseCurrent, deviationPercent, minCurrent, maxCurrent);
+                        double impedance = voltage / current;
+
+                        char phaseChar = phaseIndex switch { 0 => 'A', 1 => 'B', 2 => 'C', _ => 'A' };
+                        string phase = phaseChar.ToString();
+                        phaseIndex = (phaseIndex + 1) % 3;
+
+                        dgvResults.Rows.Add(
+                            globalCounter++,           // №
+                            cable,                     // Кабель
+                            setCounter,                // Набор
+                            phase,                     // Фаза
+                            Math.Round(voltage, 0),    // U (В)
+                            phase == "A" ? impedance.ToString("F4") : "—",
+                            phase == "B" ? impedance.ToString("F4") : "—",
+                            phase == "C" ? impedance.ToString("F4") : "—",
+                            phase == "A" ? Math.Round(current, 0).ToString() : "—",
+                            phase == "B" ? Math.Round(current, 0).ToString() : "—",
+                            phase == "C" ? Math.Round(current, 0).ToString() : "—"
+                        );
+                        setCounter++;
+                    }
+                    else
+                    {
+                        // Одна строка, все три фазы
+                        double voltage = nominalVoltage * (0.90 + random.NextDouble() * 0.20);
+                        double baseCurrent = minCurrent + random.NextDouble() * (maxCurrent - minCurrent);
+                        double iA = GenerateCloseValue(baseCurrent, deviationPercent, minCurrent, maxCurrent);
+                        double iB = GenerateCloseValue(baseCurrent, deviationPercent, minCurrent, maxCurrent);
+                        double iC = GenerateCloseValue(baseCurrent, deviationPercent, minCurrent, maxCurrent);
+
+                        dgvResults.Rows.Add(
+                            globalCounter++,           // №
+                            cable,                     // Кабель
+                            setCounter,                // Набор
+                            "—",                       // Фаза (прочерк)
+                            Math.Round(voltage, 0),    // U (В)
+                            (voltage / iA).ToString("F4"),
+                            (voltage / iB).ToString("F4"),
+                            (voltage / iC).ToString("F4"),
+                            Math.Round(iA, 0),
+                            Math.Round(iB, 0),
+                            Math.Round(iC, 0)
+                        );
+                        setCounter++;
+                    }
+                }
+                lblStatus.Text = $"✅ Загружено {lines.Length} кабелей. Сгенерировано {dgvResults.Rows.Count} строк.";
+            }
+        }
+        private void BtnLoadInsulationFile_Click(object sender, EventArgs e)
+        {
+            using (OpenFileDialog ofd = new OpenFileDialog())
+            {
+                ofd.Filter = "Текстовые файлы|*.txt|Все файлы|*.*";
+                if (ofd.ShowDialog() != DialogResult.OK) return;
+
+                string[] lines = File.ReadAllLines(ofd.FileName);
+                dgvInsulationResults.Rows.Clear();
+
+                List<InsulationRow> allRows = new List<InsulationRow>();
+                int globalCounter = 1;
+                int setCounter = 1;
+                int phaseIndex = 0; // начинаем с фазы A
+
+                foreach (string line in lines)
+                {
+                    if (string.IsNullOrWhiteSpace(line)) continue;
+                    string cable = line.Trim();
+                    int cores = ParseCores(cable);
+                    bool isThreePhase = (cores != 3); // 3 жилы → однофазный, иначе трёхфазный
+
+                    (double minRes, double maxRes) = GetInsulationRange();
+                    int rowsPerSet = 1;   // одна строка на кабель
+                    int setsCount = 1;     // один набор
+                    double deviationPercent = (double)nudInsulationDeviation.Value / 100.0;
+                    string order = cmbInsulationOrder.SelectedItem.ToString();
+
+                    var results = insulationGenerator.GenerateProtocolWithCable(
+                        minRes, maxRes, rowsPerSet, setsCount, deviationPercent, isThreePhase, order,
+                        cable, ref globalCounter, setCounter, ref phaseIndex);
+                    allRows.AddRange(results);
+                    setCounter += setsCount;
+                }
+
+                DisplayInsulationResults(allRows, cmbInsulationMode.SelectedIndex == 0);
+                lblInsulationStatus.Text = $"✅ Загружено {lines.Length} кабелей. Сгенерировано {allRows.Count} строк.";
+            }
+        }
+
+        private int ParseCores(string cableName)
+        {
+            // Ищем формат "3х1,5" или "5х16" и т.п.
+            var match = System.Text.RegularExpressions.Regex.Match(cableName, @"(\d+)х[\d,]+");
+            if (match.Success)
+                return int.Parse(match.Groups[1].Value);
+            return 0;
+        }
 
         private void SetupMatrixModeColumns()
         {
             if (dgvResults == null) return;
             dgvResults.Columns.Clear();
             dgvResults.Columns.Add("Num", "№");
+            dgvResults.Columns.Add("Cable", "Кабель");
+            dgvResults.Columns.Add("Set", "Набор");
+            dgvResults.Columns.Add("Phase", "Фаза");
             dgvResults.Columns.Add("Voltage", "U (В)");
             dgvResults.Columns.Add("Z_A", "Z_A (Ом)");
             dgvResults.Columns.Add("Z_B", "Z_B (Ом)");
@@ -201,9 +360,9 @@ namespace LoopImpedanceGenerator
             dgvResults.Columns.Add("I_C", "I_C (А)");
             dgvResults.Columns["Num"].Width = 50;
             dgvResults.Columns["Voltage"].Width = 80;
-            dgvResults.Columns["Z_A"].DefaultCellStyle.Format = "F4";
-            dgvResults.Columns["Z_B"].DefaultCellStyle.Format = "F4";
-            dgvResults.Columns["Z_C"].DefaultCellStyle.Format = "F4";
+            dgvResults.Columns["Z_A"].DefaultCellStyle.Format = "F2";
+            dgvResults.Columns["Z_B"].DefaultCellStyle.Format = "F2";
+            dgvResults.Columns["Z_C"].DefaultCellStyle.Format = "F2";
             dgvResults.Columns["I_A"].DefaultCellStyle.Format = "F0";
             dgvResults.Columns["I_B"].DefaultCellStyle.Format = "F0";
             dgvResults.Columns["I_C"].DefaultCellStyle.Format = "F0";
@@ -214,6 +373,7 @@ namespace LoopImpedanceGenerator
             if (dgvResults == null) return;
             dgvResults.Columns.Clear();
             dgvResults.Columns.Add("Num", "№");
+            dgvResults.Columns.Add("Cable", "Кабель");
             dgvResults.Columns.Add("Set", "Набор");
             dgvResults.Columns.Add("Phase", "Фаза");
             dgvResults.Columns.Add("Voltage", "U (В)");
@@ -227,9 +387,9 @@ namespace LoopImpedanceGenerator
             dgvResults.Columns["Set"].Width = 60;
             dgvResults.Columns["Phase"].Width = 60;
             dgvResults.Columns["Voltage"].Width = 80;
-            dgvResults.Columns["Z_A"].DefaultCellStyle.Format = "F4";
-            dgvResults.Columns["Z_B"].DefaultCellStyle.Format = "F4";
-            dgvResults.Columns["Z_C"].DefaultCellStyle.Format = "F4";
+            dgvResults.Columns["Z_A"].DefaultCellStyle.Format = "F2";
+            dgvResults.Columns["Z_B"].DefaultCellStyle.Format = "F2";
+            dgvResults.Columns["Z_C"].DefaultCellStyle.Format = "F2";
             dgvResults.Columns["I_A"].DefaultCellStyle.Format = "F0";
             dgvResults.Columns["I_B"].DefaultCellStyle.Format = "F0";
             dgvResults.Columns["I_C"].DefaultCellStyle.Format = "F0";
@@ -247,6 +407,7 @@ namespace LoopImpedanceGenerator
                 // Трёхфазный режим: 10 столбцов + № и Набор
                 dgvInsulationResults.Columns.Add("Num", "№");
                 dgvInsulationResults.Columns.Add("Set", "Набор");
+                dgvInsulationResults.Columns.Add("Cable", "Кабель");
                 dgvInsulationResults.Columns.Add("AB", "A-B (МОм)");
                 dgvInsulationResults.Columns.Add("BC", "B-C (МОм)");
                 dgvInsulationResults.Columns.Add("CA", "C-A (МОм)");
@@ -263,6 +424,7 @@ namespace LoopImpedanceGenerator
                 // Однофазный режим: колонка Фаза + 7 столбцов
                 dgvInsulationResults.Columns.Add("Num", "№");
                 dgvInsulationResults.Columns.Add("Set", "Набор");
+                dgvInsulationResults.Columns.Add("Cable", "Кабель");
                 dgvInsulationResults.Columns.Add("Phase", "Фаза");
                 dgvInsulationResults.Columns.Add("AN", "A-N (МОм)");
                 dgvInsulationResults.Columns.Add("BN", "B-N (МОм)");
@@ -282,7 +444,7 @@ namespace LoopImpedanceGenerator
             foreach (DataGridViewColumn col in dgvInsulationResults.Columns)
             {
                 if (col.Name != "Num" && col.Name != "Set" && col.Name != "Phase")
-                    col.DefaultCellStyle.Format = "F2";
+                    col.DefaultCellStyle.Format = "F0";
             }
         }
 
@@ -355,30 +517,30 @@ namespace LoopImpedanceGenerator
                 if (isThreePhase)
                 {
                     dgvInsulationResults.Rows.Add(
-                        row.Number, row.SetNumber,
-                        row.AB == -1 ? "—" : row.AB.ToString("F2"),
-                        row.BC == -1 ? "—" : row.BC.ToString("F2"),
-                        row.CA == -1 ? "—" : row.CA.ToString("F2"),
-                        row.AN == -1 ? "—" : row.AN.ToString("F2"),
-                        row.BN == -1 ? "—" : row.BN.ToString("F2"),
-                        row.CN == -1 ? "—" : row.CN.ToString("F2"),
-                        row.APE == -1 ? "—" : row.APE.ToString("F2"),
-                        row.BPE == -1 ? "—" : row.BPE.ToString("F2"),
-                        row.CPE == -1 ? "—" : row.CPE.ToString("F2"),
-                        row.NPE == -1 ? "—" : row.NPE.ToString("F2"));
+                        row.Number, row.SetNumber, row.CableName ?? "—",
+                        row.AB == -1 ? "—" : row.AB.ToString("F0"),
+                        row.BC == -1 ? "—" : row.BC.ToString("F0"),
+                        row.CA == -1 ? "—" : row.CA.ToString("F0"),
+                        row.AN == -1 ? "—" : row.AN.ToString("F0"),
+                        row.BN == -1 ? "—" : row.BN.ToString("F0"),
+                        row.CN == -1 ? "—" : row.CN.ToString("F0"),
+                        row.APE == -1 ? "—" : row.APE.ToString("F0"),
+                        row.BPE == -1 ? "—" : row.BPE.ToString("F0"),
+                        row.CPE == -1 ? "—" : row.CPE.ToString("F0"),
+                        row.NPE == -1 ? "—" : row.NPE.ToString("F0"));
                 }
                 else
                 {
                     // Однофазный режим: как в петле - одна фаза в строке, остальные прочерк
                     dgvInsulationResults.Rows.Add(
-                        row.Number, row.SetNumber, row.Phase,
-                        row.AN == -1 ? "—" : row.AN.ToString("F2"),
-                        row.BN == -1 ? "—" : row.BN.ToString("F2"),
-                        row.CN == -1 ? "—" : row.CN.ToString("F2"),
-                        row.APE == -1 ? "—" : row.APE.ToString("F2"),
-                        row.BPE == -1 ? "—" : row.BPE.ToString("F2"),
-                        row.CPE == -1 ? "—" : row.CPE.ToString("F2"),
-                        row.NPE == -1 ? "—" : row.NPE.ToString("F2"));
+                        row.Number, row.SetNumber, row.CableName ?? "—", row.Phase,
+                        row.AN == -1 ? "—" : row.AN.ToString("F0"),
+                        row.BN == -1 ? "—" : row.BN.ToString("F0"),
+                        row.CN == -1 ? "—" : row.CN.ToString("F0"),
+                        row.APE == -1 ? "—" : row.APE.ToString("F0"),
+                        row.BPE == -1 ? "—" : row.BPE.ToString("F0"),
+                        row.CPE == -1 ? "—" : row.CPE.ToString("F0"),
+                        row.NPE == -1 ? "—" : row.NPE.ToString("F0"));
                 }
             }
         }

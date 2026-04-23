@@ -4,7 +4,8 @@
     {
         public int Number { get; set; }
         public int SetNumber { get; set; }
-        public string Phase { get; set; }  // Для однофазного режима: "A", "B", "C"
+        public string? Phase { get; set; }  // Для однофазного режима: "A", "B", "C"
+        public string? CableName { get; set; }
 
         // Трёхфазные цепи (между фазами)
         public double AB { get; set; } = -1;

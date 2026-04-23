@@ -30,7 +30,8 @@ namespace LoopImpedanceGenerator
                         foreach (string circuit in circuits)
                         {
                             double resistance = GenerateCloseValue(baseResistance, deviationPercent, minResistance, maxResistance);
-                            SetCircuitValue(insulationRow, circuit, Math.Round(resistance, 2));
+                            double rounded = RoundToTens(resistance);
+                            SetCircuitValue(insulationRow, circuit, rounded);
                         }
 
                         results.Add(insulationRow);
@@ -73,20 +74,20 @@ namespace LoopImpedanceGenerator
                             switch (phase)
                             {
                                 case 'A':
-                                    insulationRow.AN = Math.Round(resistancePhaseToN, 2);
-                                    insulationRow.APE = Math.Round(resistancePhaseToPE, 2);
+                                    insulationRow.AN = RoundToTens(resistancePhaseToN);
+                                    insulationRow.APE = RoundToTens(resistancePhaseToPE);
                                     break;
                                 case 'B':
-                                    insulationRow.BN = Math.Round(resistancePhaseToN, 2);
-                                    insulationRow.BPE = Math.Round(resistancePhaseToPE, 2);
+                                    insulationRow.BN = RoundToTens(resistancePhaseToN);
+                                    insulationRow.BPE = RoundToTens(resistancePhaseToPE);
                                     break;
                                 case 'C':
-                                    insulationRow.CN = Math.Round(resistancePhaseToN, 2);
-                                    insulationRow.CPE = Math.Round(resistancePhaseToPE, 2);
+                                    insulationRow.CN = RoundToTens(resistancePhaseToN);
+                                    insulationRow.CPE = RoundToTens(resistancePhaseToPE);
                                     break;
                             }
                             // N-PE заполняется для ВСЕХ строк (общая цепь)
-                            insulationRow.NPE = Math.Round(resistanceNToPE, 2);
+                            insulationRow.NPE = RoundToTens(resistanceNToPE);
 
                             results.Add(insulationRow);
                         }
@@ -94,6 +95,76 @@ namespace LoopImpedanceGenerator
                 }
             }
 
+            return results;
+        }
+
+        public List<InsulationRow> GenerateProtocolWithCable(double minResistance, double maxResistance,
+    int rowsPerSet, int setsCount, double deviationPercent, bool isThreePhase, string order,
+    string cableName, ref int globalCounter, int setNumber, ref int phaseIndex)
+        {
+            var results = new List<InsulationRow>();
+
+            if (isThreePhase)
+            {
+                string[] circuits = GetCircuitsOrder(order, true);
+                for (int set = 0; set < setsCount; set++)
+                {
+                    for (int row = 1; row <= rowsPerSet; row++)
+                    {
+                        double baseResistance = minResistance + random.NextDouble() * (maxResistance - minResistance);
+                        var insulationRow = new InsulationRow
+                        {
+                            Number = globalCounter++,
+                            SetNumber = setNumber,
+                            CableName = cableName,
+                            Phase = "—"
+                        };
+                        foreach (string circuit in circuits)
+                        {
+                            double resistance = GenerateCloseValue(baseResistance, deviationPercent, minResistance, maxResistance);
+                            double rounded = RoundToTens(resistance);
+                            SetCircuitValue(insulationRow, circuit, rounded);
+                        }
+                        results.Add(insulationRow);
+                    }
+                    setNumber++;
+                }
+            }
+            else
+            {
+                // Однофазный режим: одна строка на кабель, фаза циклически меняется
+                for (int set = 0; set < setsCount; set++)
+                {
+                    for (int row = 1; row <= rowsPerSet; row++)
+                    {
+                        double baseResistance = minResistance + random.NextDouble() * (maxResistance - minResistance);
+                        double resistanceAN = GenerateCloseValue(baseResistance, deviationPercent, minResistance, maxResistance);
+                        double resistanceAPE = GenerateCloseValue(baseResistance, deviationPercent, minResistance, maxResistance);
+                        double resistanceNPE = GenerateCloseValue(baseResistance, deviationPercent, minResistance, maxResistance);
+
+                        char phaseChar = phaseIndex switch { 0 => 'A', 1 => 'B', 2 => 'C', _ => 'A' };
+                        string phase = phaseChar.ToString();
+                        phaseIndex = (phaseIndex + 1) % 3; // следующий кабель будет с другой фазой
+
+                        var insulationRow = new InsulationRow
+                        {
+                            Number = globalCounter++,
+                            SetNumber = setNumber,
+                            CableName = cableName,
+                            Phase = phase,
+                            AN = (phaseChar == 'A') ? RoundToTens(resistanceAN) : -1,
+                            BN = (phaseChar == 'B') ? RoundToTens(resistanceAN) : -1,
+                            CN = (phaseChar == 'C') ? RoundToTens(resistanceAN) : -1,
+                            APE = (phaseChar == 'A') ? RoundToTens(resistanceAPE) : -1,
+                            BPE = (phaseChar == 'B') ? RoundToTens(resistanceAPE) : -1,
+                            CPE = (phaseChar == 'C') ? RoundToTens(resistanceAPE) : -1,
+                            NPE = RoundToTens(resistanceNPE)
+                        };
+                        results.Add(insulationRow);
+                    }
+                    setNumber++;
+                }
+            }
             return results;
         }
 
@@ -151,6 +222,10 @@ namespace LoopImpedanceGenerator
 
             if (finalMax <= finalMin) return baseValue;
             return finalMin + random.NextDouble() * (finalMax - finalMin);
+        }
+        private double RoundToTens(double value)
+        {
+            return Math.Round(value / 10.0) * 10;
         }
     }
 }

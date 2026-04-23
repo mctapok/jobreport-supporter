@@ -64,6 +64,7 @@ namespace LoopImpedanceGenerator
         private Label lblSamplesCaption;
         private Label lblSetsCaption;
         private Label lblNominalVoltage;
+        private Button btnLoadLoopFile;
 
         // Компоненты для проверки изоляции
         private ComboBox cmbInsulationRange;
@@ -80,6 +81,7 @@ namespace LoopImpedanceGenerator
         private Label lblInsulationStatus;
         private Label lblInsulationSamplesCaption;
         private Label lblInsulationSetsCaption;
+        private Button btnLoadInsulationFile;
 
         private void SetupLoopTab(TabPage tab)
         {
@@ -124,6 +126,10 @@ namespace LoopImpedanceGenerator
 
             this.btnGenerate = new Button() { Text = "Сгенерировать", Location = new Point(1020, 86), Size = new Size(150, 30), BackColor = Color.LightSteelBlue, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9) };
             this.btnGenerate.Click += BtnGenerate_Click;
+
+            this.btnLoadLoopFile = new Button() { Text = "Загрузить из файла", Location = new Point(1020, 50), Size = new Size(150, 30), BackColor = Color.LightGray, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9) };
+            this.btnLoadLoopFile.Click += BtnLoadLoopFile_Click;
+            tab.Controls.Add(this.btnLoadLoopFile);
 
             // DataGridView
             this.dgvResults = new DataGridView() { Location = new Point(20, 130), Size = new Size(1320, 530), AllowUserToAddRows = false, AllowUserToDeleteRows = false, ReadOnly = true, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, BackgroundColor = Color.White, RowHeadersVisible = false };
@@ -176,6 +182,9 @@ namespace LoopImpedanceGenerator
 
             this.btnGenerateInsulation = new Button() { Text = "Сгенерировать", Location = new Point(1000, 86), Size = new Size(150, 30), BackColor = Color.LightGreen, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9) };
             this.btnGenerateInsulation.Click += BtnGenerateInsulation_Click;
+            this.btnLoadInsulationFile = new Button() { Text = "Загрузить из файла", Location = new Point(1020, 50), Size = new Size(150, 30), BackColor = Color.LightGray, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9) };
+            this.btnLoadInsulationFile.Click += BtnLoadInsulationFile_Click;
+            tab.Controls.Add(btnLoadInsulationFile);
 
             // DataGridView
             this.dgvInsulationResults = new DataGridView() { Location = new Point(20, 130), Size = new Size(1320, 530), AllowUserToAddRows = false, AllowUserToDeleteRows = false, ReadOnly = true, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, BackgroundColor = Color.White, RowHeadersVisible = false };
