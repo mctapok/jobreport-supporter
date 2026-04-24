@@ -149,7 +149,7 @@ namespace LoopImpedanceGenerator
                     // Матричный режим: одна строка – все три фазы
                     for (int i = 1; i <= samplesValue; i++)
                     {
-                        double voltage = nominalVoltage * (0.90 + random.NextDouble() * 0.20);
+                        double voltage = nominalVoltage * (0.94 + random.NextDouble() * 0.12);
                         double baseCurrent = minCurrent + random.NextDouble() * (maxCurrent - minCurrent);
                         double iA = GenerateCloseValue(baseCurrent, deviationPercent, minCurrent, maxCurrent);
                         double iB = GenerateCloseValue(baseCurrent, deviationPercent, minCurrent, maxCurrent);
@@ -170,7 +170,7 @@ namespace LoopImpedanceGenerator
                             Math.Round(iC, 0)
                         );
                     }
-                    lblStatus.Text = $"✅ Сгенерировано {samplesValue} строк. Напряжение: {nominalVoltage} В ±10%";
+                    lblStatus.Text = $"✅ Сгенерировано {samplesValue} строк. Напряжение: {nominalVoltage} В ±6%";
                 }
                 else
                 {
@@ -182,7 +182,7 @@ namespace LoopImpedanceGenerator
                         {
                             for (int i = 1; i <= samplesValue; i++)
                             {
-                                double voltage = nominalVoltage * (0.90 + random.NextDouble() * 0.20);
+                                double voltage = nominalVoltage * (0.94 + random.NextDouble() * 0.12);
                                 double current = minCurrent + random.NextDouble() * (maxCurrent - minCurrent);
                                 current = GenerateCloseValue(current, deviationPercent, minCurrent, maxCurrent);
                                 double impedance = voltage / current;
@@ -204,7 +204,7 @@ namespace LoopImpedanceGenerator
                             }
                         }
                     }
-                    lblStatus.Text = $"✅ Сгенерировано {samplesValue * 3 * setsValue} строк. Напряжение: {nominalVoltage} В ±10%";
+                    lblStatus.Text = $"✅ Сгенерировано {samplesValue * 3 * setsValue} строк. Напряжение: {nominalVoltage} В ±6%";
                 }
                 lblStatus.ForeColor = Color.DarkGreen;
             }
@@ -266,7 +266,7 @@ namespace LoopImpedanceGenerator
                     if (usePerPhase)
                     {
                         // Одна строка, одна фаза (циклически)
-                        double voltage = nominalVoltage * (0.90 + random.NextDouble() * 0.20);
+                        double voltage = nominalVoltage * (0.94 + random.NextDouble() * 0.12);
                         double baseCurrent = minCurrent + random.NextDouble() * (maxCurrent - minCurrent);
                         double current = GenerateCloseValue(baseCurrent, deviationPercent, minCurrent, maxCurrent);
                         double impedance = voltage / current;
@@ -293,7 +293,7 @@ namespace LoopImpedanceGenerator
                     else
                     {
                         // Одна строка, все три фазы
-                        double voltage = nominalVoltage * (0.90 + random.NextDouble() * 0.20);
+                        double voltage = nominalVoltage * (0.94 + random.NextDouble() * 0.12);
                         double baseCurrent = minCurrent + random.NextDouble() * (maxCurrent - minCurrent);
                         double iA = GenerateCloseValue(baseCurrent, deviationPercent, minCurrent, maxCurrent);
                         double iB = GenerateCloseValue(baseCurrent, deviationPercent, minCurrent, maxCurrent);
@@ -318,6 +318,16 @@ namespace LoopImpedanceGenerator
                 lblStatus.Text = $"✅ Загружено {lines.Length} кабелей. Сгенерировано {dgvResults.Rows.Count} строк.";
             }
         }
+        private void BtnSaveLoopFile_Click(object sender, EventArgs e)
+        {
+            FileExporter.SaveDataGridViewToCsv(dgvResults, "petya_rezultaty.csv");
+        }
+
+        private void BtnSaveInsulationFile_Click(object sender, EventArgs e)
+        {
+            FileExporter.SaveDataGridViewToCsv(dgvInsulationResults, "izolyaciya_rezultaty.csv");
+        }
+
         private void BtnLoadInsulationFile_Click(object sender, EventArgs e)
         {
             using (OpenFileDialog ofd = new OpenFileDialog())
