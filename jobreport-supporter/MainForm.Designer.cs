@@ -15,7 +15,6 @@ namespace LoopImpedanceGenerator
             }
             base.Dispose(disposing);
         }
-
         private void InitializeComponent()
         {
             this.Text = "Генератор электротехнических измерений";
@@ -26,8 +25,7 @@ namespace LoopImpedanceGenerator
             // === TabControl ===
             this.tabControl = new TabControl()
             {
-                Location = new Point(10, 10),
-                Size = new Size(1365, 790),
+                Dock = DockStyle.Fill,
                 Font = new Font("Segoe UI", 9) // Обычный шрифт
             };
 
@@ -42,10 +40,65 @@ namespace LoopImpedanceGenerator
             this.tabControl.TabPages.Add(tabInsulation);
 
             this.Controls.Add(this.tabControl);
+
+            // ---- Панель лицензирования ----
+            TableLayoutPanel licensePanel = new TableLayoutPanel()
+            {
+                Dock = DockStyle.Bottom,
+                Height = 60,
+                ColumnCount = 2,
+                RowCount = 2,
+                BackColor = Color.Transparent
+            };
+            licensePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            licensePanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            licensePanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            licensePanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+            Label lblLicense = new Label()
+            {
+                Text = "Лицензионный ключ:",
+                TextAlign = ContentAlignment.MiddleRight,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0, 5, 5, 0)
+            };
+
+            this.txtLicenseKey = new TextBox()
+            {
+                Width = 150,
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(0, 5, 5, 0)
+            };
+
+            this.btnApplyLicense = new Button()
+            {
+                Text = "Применить",
+                Width = 80,
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(0, 0, 5, 5)
+            };
+
+            this.lblLicenseStatus = new Label()
+            {
+                Text = "Не активировано",
+                ForeColor = Color.Red,
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleRight,
+                Margin = new Padding(0, 0, 5, 5)
+            };
+
+            licensePanel.Controls.Add(lblLicense, 0, 0);
+            licensePanel.Controls.Add(this.txtLicenseKey, 1, 0);
+            licensePanel.Controls.Add(this.btnApplyLicense, 1, 1);
+            licensePanel.Controls.Add(this.lblLicenseStatus, 0, 1);
+
+            this.Controls.Add(licensePanel);
         }
 
         private TabControl tabControl;
-
+        private TextBox txtLicenseKey;
+        private Button btnApplyLicense;
+        private Label lblLicenseStatus;
         // Компоненты для петли фаза-ноль
         private ComboBox cmbCurrentRange;
         private NumericUpDown nudSamples;
@@ -133,7 +186,7 @@ namespace LoopImpedanceGenerator
             this.btnLoadLoopFile.Click += BtnLoadLoopFile_Click;
             tab.Controls.Add(this.btnLoadLoopFile);
 
-            Button btnSaveLoopFile = new Button()
+            this.btnSaveLoopFile = new Button()
             {
                 Text = "Сохранить в файл",
                 Location = new Point(1020, 14),
@@ -200,10 +253,10 @@ namespace LoopImpedanceGenerator
             this.btnLoadInsulationFile.Click += BtnLoadInsulationFile_Click;
             tab.Controls.Add(btnLoadInsulationFile);
 
-            Button btnSaveInsulationFile = new Button()
+            this.btnSaveInsulationFile = new Button()
             {
                 Text = "Сохранить в файл",
-                Location = new Point(1000, 14),
+                Location = new Point(1020, 14),
                 Size = new Size(150, 30),
                 BackColor = Color.LightBlue,
                 FlatStyle = FlatStyle.Flat,

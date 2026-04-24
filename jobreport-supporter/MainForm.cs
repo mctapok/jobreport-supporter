@@ -8,6 +8,7 @@ namespace LoopImpedanceGenerator
     public partial class MainForm : Form
     {
         private InsulationProtocolGenerator insulationGenerator;
+        private bool isLicenseValid = false;
 
         public MainForm()
         {
@@ -22,6 +23,64 @@ namespace LoopImpedanceGenerator
             if (dgvInsulationResults.Columns.Count == 0)
                 SetupInsulationColumns();
             UpdateInsulationOrderCombo();
+
+            // Проверяем сохранённую лицензию
+            CheckStoredLicense();
+
+            // Начальная блокировка управления
+            //SetControlsEnabled(false);
+        }
+        private void CheckStoredLicense()
+        {
+            if (LicenseManager.IsLicenseValid())
+            {
+                isLicenseValid = true;
+                SetControlsEnabled(true);
+                int? remaining = LicenseManager.GetRemainingDays();
+                lblLicenseStatus.Text = remaining.HasValue ? $"Активно, осталось {remaining.Value} дн." : "Активно";
+                lblLicenseStatus.ForeColor = Color.Green;
+            }
+            else
+            {
+                isLicenseValid = false;
+                SetControlsEnabled(false);
+                lblLicenseStatus.Text = "Не активировано";
+                lblLicenseStatus.ForeColor = Color.Red;
+                txtLicenseKey.Text = "";
+            }
+        }
+
+        private void SetControlsEnabled(bool enabled)
+        {
+            btnGenerate.Enabled = enabled;
+            btnLoadLoopFile.Enabled = enabled;
+            btnSaveLoopFile.Enabled = enabled;
+            btnGenerateInsulation.Enabled = enabled;
+            btnLoadInsulationFile.Enabled = enabled;
+            btnSaveInsulationFile.Enabled = enabled;
+            // При желании можно также блокировать настройки (ComboBox, NumericUpDown)
+        }
+
+        private void BtnApplyLicense_Click(object sender, EventArgs e)
+        {
+            string key = txtLicenseKey.Text.Trim();
+            if (LicenseManager.ActivateLicense(key))
+            {
+                isLicenseValid = true;
+                SetControlsEnabled(true);
+                int? remaining = LicenseManager.GetRemainingDays();
+                lblLicenseStatus.Text = remaining.HasValue ? $"Активно, осталось {remaining.Value} дн." : "Активно";
+                lblLicenseStatus.ForeColor = Color.Green;
+                MessageBox.Show("Лицензия активирована!", "Успех", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            else
+            {
+                isLicenseValid = false;
+                SetControlsEnabled(false);
+                lblLicenseStatus.Text = "Неверный ключ или ключ просрочен";
+                lblLicenseStatus.ForeColor = Color.Red;
+                MessageBox.Show("Неверный лицензионный ключ.", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         // Цветовая подсветка строк в пофазном режиме
