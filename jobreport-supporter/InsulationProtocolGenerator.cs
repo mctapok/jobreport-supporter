@@ -213,7 +213,7 @@ namespace LoopImpedanceGenerator
             }
         }
 
-        private double GenerateCloseValue(double baseValue, double deviationPercent, double minLimit, double maxLimit)
+        internal double GenerateCloseValue(double baseValue, double deviationPercent, double minLimit, double maxLimit)
         {
             double minDeviation = baseValue * (1 - deviationPercent);
             double maxDeviation = baseValue * (1 + deviationPercent);
@@ -223,7 +223,7 @@ namespace LoopImpedanceGenerator
             if (finalMax <= finalMin) return baseValue;
             return finalMin + random.NextDouble() * (finalMax - finalMin);
         }
-        private double RoundToTens(double value)
+        internal double RoundToTens(double value)
         {
             return Math.Round(value / 10.0) * 10;
         }

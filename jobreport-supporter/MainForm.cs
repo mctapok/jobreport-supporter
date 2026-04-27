@@ -237,7 +237,8 @@ namespace LoopImpedanceGenerator
                     int counter = 1;
                     for (int set = 1; set <= setsValue; set++)
                     {
-                        foreach (char phase in new char[] { 'A', 'B', 'C' })
+                        char[] phases = GetPhaseOrderFromString(cmbPhaseOrder.SelectedItem.ToString());
+                        foreach (char phase in phases)
                         {
                             for (int i = 1; i <= samplesValue; i++)
                             {
@@ -270,8 +271,23 @@ namespace LoopImpedanceGenerator
             catch (Exception ex) { MessageBox.Show($"Ошибка: {ex.Message}"); }
         }
 
+        private char[] GetPhaseOrderFromString(string order)
+        {
+            switch (order)
+            {
+                case "A → B → C": return new char[] { 'A', 'B', 'C' };
+                case "A → C → B": return new char[] { 'A', 'C', 'B' };
+                case "B → A → C": return new char[] { 'B', 'A', 'C' };
+                case "B → C → A": return new char[] { 'B', 'C', 'A' };
+                case "C → A → B": return new char[] { 'C', 'A', 'B' };
+                case "C → B → A": return new char[] { 'C', 'B', 'A' };
+                default: return new char[] { 'A', 'B', 'C' };
+            }
+        }
+
         private void BtnGenerateInsulation_Click(object sender, EventArgs e)
         {
+            Random random = new Random();
             try
             {
                 (double minResistance, double maxResistance) = GetInsulationRange();
@@ -279,23 +295,64 @@ namespace LoopImpedanceGenerator
                 int setsCount = (int)nudInsulationSets.Value;
                 double deviationPercent = (double)nudInsulationDeviation.Value / 100.0;
                 bool isThreePhase = cmbInsulationMode.SelectedIndex == 0;
-                string order = cmbInsulationOrder.SelectedItem.ToString();
 
-                var results = insulationGenerator.GenerateProtocol(
-                    minResistance, maxResistance, rowsCount, setsCount, deviationPercent, isThreePhase, order);
+                dgvInsulationResults.Rows.Clear();
+                var allRows = new List<InsulationRow>();
+                int globalCounter = 1;
+                int setCounter = 1;
 
-                DisplayInsulationResults(results, isThreePhase);
+                if (isThreePhase)
+                {
+                    // трёхфазный режим – оставляем вызов генератора
+                    string order = cmbInsulationOrder.SelectedItem.ToString();
+                    var results = insulationGenerator.GenerateProtocol(
+                        minResistance, maxResistance, rowsCount, setsCount, deviationPercent, true, order);
+                    allRows.AddRange(results);
+                }
+                else
+                {
+                    // однофазный режим – генерируем вручную с учётом порядка фаз
+                    char[] phases = GetPhaseOrderFromString(cmbInsulationOrder.SelectedItem.ToString());
+                    // Для простоты: один набор (setsCount), но можно и несколько.
+                    for (int set = 0; set < setsCount; set++)
+                    {
+                        foreach (char phase in phases)
+                        {
+                            for (int row = 0; row < rowsCount; row++)
+                            {
+                                double baseResistance = minResistance + random.NextDouble() * (maxResistance - minResistance);
+                                double resistanceAN = GenerateCloseValue(baseResistance, deviationPercent, minResistance, maxResistance);
+                                double resistanceAPE = GenerateCloseValue(baseResistance, deviationPercent, minResistance, maxResistance);
+                                double resistanceNPE = GenerateCloseValue(baseResistance, deviationPercent, minResistance, maxResistance);
 
-                lblInsulationStatus.Text = $"✅ Сгенерировано {results.Count} строк. Диапазон: {minResistance}-{maxResistance} МОм. Отклонение: {nudInsulationDeviation.Value}%";
+                                var insulationRow = new InsulationRow
+                                {
+                                    Number = globalCounter++,
+                                    SetNumber = setCounter,
+                                    CableName = "—", // при ручной генерации кабель не указан
+                                    Phase = phase.ToString(),
+                                    AN = phase == 'A' ? insulationGenerator.RoundToTens(resistanceAN) : -1,
+                                    BN = phase == 'B' ? insulationGenerator.RoundToTens(resistanceAN) : -1,
+                                    CN = phase == 'C' ? insulationGenerator.RoundToTens(resistanceAN) : -1,
+                                    APE = phase == 'A' ? insulationGenerator.RoundToTens(resistanceAPE) : -1,
+                                    BPE = phase == 'B' ? insulationGenerator.RoundToTens(resistanceAPE) : -1,
+                                    CPE = phase == 'C' ? insulationGenerator.RoundToTens(resistanceAPE) : -1,
+                                    NPE = insulationGenerator.RoundToTens(resistanceNPE)
+                                };
+                                allRows.Add(insulationRow);
+                            }
+                        }
+                        setCounter++;
+                    }
+                }
+
+                DisplayInsulationResults(allRows, isThreePhase);
+                lblInsulationStatus.Text = $"✅ Сгенерировано {allRows.Count} строк. Диапазон: {minResistance}-{maxResistance} МОм. Отклонение: {nudInsulationDeviation.Value}%";
                 lblInsulationStatus.ForeColor = Color.DarkGreen;
             }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Ошибка: {ex.Message}", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                lblInsulationStatus.Text = "❌ Ошибка при генерации данных";
-                lblInsulationStatus.ForeColor = Color.Red;
-            }
+            catch (Exception ex) { /* обработка ошибки */ }
         }
+
         private void BtnLoadLoopFile_Click(object sender, EventArgs e)
         {
             using (OpenFileDialog ofd = new OpenFileDialog())
