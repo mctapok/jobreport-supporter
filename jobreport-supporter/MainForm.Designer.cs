@@ -78,6 +78,8 @@ namespace LoopImpedanceGenerator
                 Margin = new Padding(0, 0, 5, 5)
             };
 
+            this.btnApplyLicense.Click += BtnApplyLicense_Click;
+
             this.lblLicenseStatus = new Label()
             {
                 Text = "Не активировано",

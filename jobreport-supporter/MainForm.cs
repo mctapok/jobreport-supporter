@@ -58,7 +58,6 @@ namespace LoopImpedanceGenerator
             btnGenerateInsulation.Enabled = enabled;
             btnLoadInsulationFile.Enabled = enabled;
             btnSaveInsulationFile.Enabled = enabled;
-            // При желании можно также блокировать настройки (ComboBox, NumericUpDown)
         }
 
         private void BtnApplyLicense_Click(object sender, EventArgs e)

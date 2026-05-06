@@ -8,48 +8,60 @@ namespace LoopImpedanceGenerator
     public static class LicenseManager
     {
         private const string RegistryPath = @"SOFTWARE\YourCompany\LoopImpedanceGenerator";
-        private const string KeyName = "LicenseKey";
         private const string ExpiryName = "ExpiryDate";
         private const string LastRunName = "LastRunDate";
-
-        // Ваш секретный ключ (обязательно измените)
         private const string SecretKey = "kL8#vP2$mQ9&xR4@wN6!tY3^zC7*eF5!";
 
-        /// <summary>Генерирует лицензионный ключ на заданное количество дней (для вашего использования)</summary>
-        public static string GenerateLicenseKey(int daysValid, string userId = "")
-        {
-            DateTime expiryDate = DateTime.UtcNow.AddDays(daysValid);
-            string expiryStr = expiryDate.ToString("yyyyMMdd");
-            string data = $"{userId}|{expiryStr}|{SecretKey}";
-            string hash = ComputeSha256(data).Substring(0, 16);
-            return $"{expiryStr}-{hash.ToUpper()}";
-        }
-
-        /// <summary>Активирует лицензию по ключу</summary>
         public static bool ActivateLicense(string key)
         {
-            if (string.IsNullOrWhiteSpace(key)) return false;
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                System.Windows.Forms.MessageBox.Show("Ключ не может быть пустым!");
+                return false;
+            }
 
             var parts = key.Split('-');
-            if (parts.Length != 2) return false;
+            if (parts.Length != 2)
+            {
+                System.Windows.Forms.MessageBox.Show("Неверный формат ключа! Ключ должен содержать один дефис.");
+                return false;
+            }
 
             string expiryStr = parts[0];
-            string providedHash = parts[1];
+            string providedHash = parts[1].Trim().ToUpper();
 
-            if (!DateTime.TryParseExact(expiryStr, "yyyyMMdd", null, System.Globalization.DateTimeStyles.None, out DateTime expiryDate))
+            if (!DateTime.TryParseExact(expiryStr, "yyyyMMdd", null,
+                System.Globalization.DateTimeStyles.None, out DateTime expiryDate))
+            {
+                System.Windows.Forms.MessageBox.Show($"Неверная дата в ключе: {expiryStr}");
                 return false;
+            }
 
+            // Вычисляем правильный хеш
             string data = $"|{expiryStr}|{SecretKey}";
-            string correctHash = ComputeSha256(data).Substring(0, 16).ToUpper();
 
-            if (providedHash != correctHash) return false;
-            if (expiryDate < DateTime.UtcNow) return false;
+            // ДИАГНОСТИКА
+            string correctHash = ComputeSha256(data);
+            string correctHashFirst16 = correctHash.Substring(0, 16).ToUpper();
+
+
+            if (providedHash != correctHashFirst16)
+            {
+                System.Windows.Forms.MessageBox.Show("ОШИБКА: Хеши не совпадают!\nПроверьте секретный ключ в обоих программах.");
+                return false;
+            }
+
+            if (expiryDate < DateTime.UtcNow)
+            {
+                System.Windows.Forms.MessageBox.Show($"Срок действия ключа истек!\nДата окончания: {expiryDate:yyyy-MM-dd}\nТекущая дата: {DateTime.UtcNow:yyyy-MM-dd}");
+                return false;
+            }
 
             SaveLicenseData(expiryDate);
+            System.Windows.Forms.MessageBox.Show($"Лицензия успешно активирована!\nДействительна до: {expiryDate:yyyy-MM-dd}");
             return true;
         }
 
-        /// <summary>Проверяет наличие активной лицензии</summary>
         public static bool IsLicenseValid()
         {
             if (!IsLicenseStored()) return false;
@@ -60,31 +72,28 @@ namespace LoopImpedanceGenerator
             DateTime currentDate = DateTime.UtcNow;
             DateTime lastRun = GetLastRunDate();
 
-            if (lastRun > currentDate) return false; // перевод часов назад
+            if (lastRun > currentDate) return false;
             if (currentDate > expiryDate.Value) return false;
 
             SaveLastRunDate(currentDate);
             return true;
         }
 
-        /// <summary>Удаляет лицензию</summary>
-        public static void DeactivateLicense()
-        {
-            using (RegistryKey key = Registry.CurrentUser.CreateSubKey(RegistryPath))
-            {
-                key?.DeleteValue(KeyName, false);
-                key?.DeleteValue(ExpiryName, false);
-                key?.DeleteValue(LastRunName, false);
-            }
-        }
-
-        /// <summary>Возвращает оставшиеся дни действия лицензии</summary>
         public static int? GetRemainingDays()
         {
             var expiry = GetStoredExpiryDate();
             if (!expiry.HasValue) return null;
             int days = (int)(expiry.Value.Date - DateTime.UtcNow.Date).TotalDays;
             return days >= 0 ? days : 0;
+        }
+
+        public static void DeactivateLicense()
+        {
+            using (RegistryKey key = Registry.CurrentUser.CreateSubKey(RegistryPath))
+            {
+                key?.DeleteValue(ExpiryName, false);
+                key?.DeleteValue(LastRunName, false);
+            }
         }
 
         private static bool IsLicenseStored()
@@ -108,7 +117,6 @@ namespace LoopImpedanceGenerator
             using (RegistryKey key = Registry.CurrentUser.CreateSubKey(RegistryPath))
             {
                 key.SetValue(ExpiryName, expiryDate.ToString("yyyy-MM-dd"));
-                key.SetValue(KeyName, "Activated");
             }
         }
 
@@ -134,8 +142,8 @@ namespace LoopImpedanceGenerator
             {
                 byte[] bytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(rawData));
                 StringBuilder builder = new StringBuilder();
-                foreach (byte b in bytes) builder.Append(b.ToString("x2"));
-                return builder.ToString();
+                foreach (byte b in bytes) builder.Append(b.ToString("x2")); // строчные буквы
+                return builder.ToString(); // возвращаем строчные, потом переведем в верхний регистр где нужно
             }
         }
     }
